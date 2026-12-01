@@ -17,7 +17,7 @@ export default function Hero() {
     const fetchSupplierCount = async () => {
       try {
         const response = await fetch(
-          "https://tongaatbackend-testing.up.railway.app/api/dashboard/count",
+          "http://localhost:5000/api/dashboard/count",
           { signal: controller.signal }
         );
 

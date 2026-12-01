@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import api from "../../../API/axiosInstance";
 import { useAuth } from "../../../context/AuthContext";
 import { Check } from "lucide-react";
@@ -6,8 +6,25 @@ import { API_ORIGIN, NAVY, SECTOR_DATABASE_IDS, BTN, BTN_OUTLINE, STEPS, SECTORS
 import { Stepper } from "./RegistrationFields";
 import RegistrationSteps from "./RegistrationSteps";
 
+// Endpoint used to save the editable personal details.
+// Change the path/method here if your backend uses something different.
+const PERSONAL_ENDPOINT = "users/profile";
+const PERSONAL_FORM_KEYS = ["firstName", "lastName", "title", "idNumber", "gender", "phone"];
+
+// Normalised fingerprint of the editable personal fields (works for both the
+// API user object and the update payload because they share snake_case keys).
+const personalSnapshot = (p = {}) =>
+  JSON.stringify([
+    String(p.first_name ?? "").trim(),
+    String(p.last_name ?? "").trim(),
+    String(p.title ?? "").trim(),
+    String(p.id_number ?? "").replace(/\s/g, ""),
+    String(p.gender ?? "").trim(),
+    String(p.phone_number ?? "").replace(/[\s-]/g, ""),
+  ]);
+
 export default function CompanyRegistration() {
-  const { user, token, isAuthenticated } = useAuth();
+  const { user, token, updateUser } = useAuth();
   const [profileSaved, setProfileSaved] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [statusError, setStatusError] = useState("");
@@ -16,64 +33,46 @@ export default function CompanyRegistration() {
   const [saving, setSaving] = useState(false);
   const [confirmSection, setConfirmSection] = useState(null);
   const [profileId, setProfileId] = useState(null);
-  const [step, setStep] =
-    useState(0);
-  const [form, setForm] =
-    useState(INITIAL);
-  const [errors, setErrors] =
-    useState({});
-  const [done, setDone] =
-    useState(false);
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(INITIAL);
+  const [errors, setErrors] = useState({});
+  const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  // Populate read-only personal fields from the authenticated user.
+
+  // Becomes true once the user edits a personal field, so updates of the
+  // auth user never overwrite what they typed.
+  const personalEdited = useRef(false);
+  // Last personal details known to be stored on the server.
+  const serverPersonal = useRef(null);
+
+  // Merge a user object into the form.
+  // Email is always read-only and always refreshed.
+  // Editable fields (including gender) are only prefilled until the user starts editing.
+  const applyProfile = (current, p) => {
+    const next = {
+      ...current,
+      email: p.email ?? current.email,
+    };
+    if (personalEdited.current) return next;
+    return {
+      ...next,
+      firstName: p.first_name ?? current.firstName,
+      lastName: p.last_name ?? current.lastName,
+      title: p.title ?? current.title,
+      idNumber: p.id_number ?? current.idNumber,
+      gender: p.gender ?? current.gender,
+      phone: p.phone_number ?? current.phone,
+    };
+  };
+
+  // Populate personal fields from the authenticated user.
   // Never erase an existing value when a partial auth response omits it.
   useEffect(() => {
     if (!user) return;
-    setForm((current) => ({
-      ...current,
-      firstName: user.first_name ?? current.firstName,
-      lastName: user.last_name ?? current.lastName,
-      idNumber: user.id_number ?? current.idNumber,
-      gender: user.gender ?? current.gender,
-      phone: user.phone_number ?? current.phone,
-      email: user.email ?? current.email,
-    }));
+    if (!personalEdited.current) serverPersonal.current = personalSnapshot(user);
+    setForm((current) => applyProfile(current, user));
   }, [user]);
-
-  // Refresh the full user profile: login/refresh responses sometimes omit gender.
-  // Requires GET /api/auth/me to return the user's gender from the database.
-  useEffect(() => {
-    if (!token || !user?.user_id) return;
-    let cancelled = false;
-
-    const loadPersonalDetails = async () => {
-      try {
-        const { data } = await api.get("/auth/me");
-        const profile = data?.data?.user ?? data?.user ?? data?.data ?? null;
-        if (!profile || cancelled) return;
-        if (profile.user_id != null && String(profile.user_id) !== String(user.user_id)) return;
-
-        setForm((current) => ({
-          ...current,
-          firstName: profile.first_name ?? current.firstName,
-          lastName: profile.last_name ?? current.lastName,
-          idNumber: profile.id_number ?? current.idNumber,
-          gender: profile.gender ?? current.gender,
-          phone: profile.phone_number ?? current.phone,
-          email: profile.email ?? current.email,
-        }));
-        if (profile.gender == null) {
-          console.warn("GET /auth/me did not include gender. Include gender in the backend SELECT and response.");
-        }
-      } catch (error) {
-        if (!cancelled) console.error("Unable to load personal details:", error.response?.data?.message || error.message);
-      }
-    };
-
-    loadPersonalDetails();
-    return () => { cancelled = true; };
-  }, [token, user?.user_id]);
 
   // The server is the source of truth, including after page refresh or login.
   const loadRegistrationStatus = async () => {
@@ -118,6 +117,38 @@ export default function CompanyRegistration() {
   // IMPORTANT: Match these keys and multipart file names to your Express
   // controllers/multer.fields definitions if they use different names.
   const yesNo = (value) => value === "Yes";
+
+  // ====================================================
+  // PERSONAL DETAILS (editable)
+  const savePersonalDetails = async () => {
+    const payload = {
+      first_name: form.firstName.trim(),
+      last_name: form.lastName.trim(),
+      title: form.title ? form.title : null,
+      id_number: form.idNumber.replace(/\s/g, ""),
+      gender: form.gender,
+      phone_number: form.phone.replace(/[\s-]/g, ""),
+    };
+
+    // Nothing changed since the server copy: skip the request.
+    if (personalSnapshot(payload) === serverPersonal.current) return;
+
+    const { data } = await api.put(PERSONAL_ENDPOINT, payload);
+
+    if (data?.success !== true) {
+      throw new Error(data?.message || "Personal details could not be saved");
+    }
+
+    // Backend returns the saved user in data.data
+    const saved = data?.data ?? payload;
+
+    serverPersonal.current = personalSnapshot(saved);
+
+    // Merge into the existing auth user so email, role_id etc. are kept.
+    if (typeof updateUser === "function") {
+      updateUser({ ...user, ...saved });
+    }
+  };
 
   const saveBusinessProfile = async () => {
     if (profileSaved) return;
@@ -209,9 +240,11 @@ export default function CompanyRegistration() {
     }));
   };
   const set = (key) => (event) => {
+    if (PERSONAL_FORM_KEYS.includes(key)) personalEdited.current = true;
+    const value = event.target.value;
     setForm((current) => ({
       ...current,
-      [key]: event.target.value,
+      [key]: value,
     }));
     clear(key);
   };
@@ -335,6 +368,26 @@ export default function CompanyRegistration() {
       return;
     }
     setSubmitError("");
+
+    // Step 0: save the edited personal details, then continue.
+    if (step === 0) {
+      setSaving(true);
+      try {
+        await savePersonalDetails();
+        setStep(1);
+      } catch (error) {
+        setSubmitError(
+          error.response?.data?.message ||
+          error.message ||
+          "Unable to save your personal details. Please try again."
+        );
+      } finally {
+        setSaving(false);
+        top();
+      }
+      return;
+    }
+
     if (step === 1 || step === 3) {
       setConfirmSection(step === 1 ? "profile" : "maturity");
       return;
@@ -374,6 +427,7 @@ export default function CompanyRegistration() {
   };
   const back = () => {
     setErrors({});
+    setSubmitError("");
     // Previously saved profile must not be submitted again.
     setStep(current => Math.max(profileSaved ? 2 : 0, current - 1));
     top();
@@ -505,7 +559,15 @@ export default function CompanyRegistration() {
                     disabled={saving || checkingStatus}
                     className={`${BTN} disabled:opacity-60 disabled:cursor-wait`}
                   >
-                    {saving ? "Saving…" : step === 3 ? "Submit business maturity" : step === 1 ? "Submit business profile" : "Continue"}
+                    {saving
+                      ? "Saving…"
+                      : step === 0
+                      ? "Save and continue"
+                      : step === 3
+                      ? "Submit business maturity"
+                      : step === 1
+                      ? "Submit business profile"
+                      : "Continue"}
                   </button>
                 )}
               </div>

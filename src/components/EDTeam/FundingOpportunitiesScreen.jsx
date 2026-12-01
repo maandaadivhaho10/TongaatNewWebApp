@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus, Search, RefreshCw, Landmark, Loader2,
   AlertCircle, CheckCircle2, CalendarDays, Building2,
-  ChevronDown, ChevronUp, Wallet,
+  ChevronDown, ChevronUp, Wallet, Pencil, Trash2, Save,
 } from "lucide-react";
 import api from "../../API/axiosInstance";
 
@@ -18,8 +18,12 @@ const formatDate = (value) => {
     : date.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
 };
 
-const errorMessage = (error, fallback) =>
-  error?.response?.data?.message || error?.message || fallback;
+const errorMessage = (error, fallback) => {
+  if (error?.response?.status === 403) {
+    return "You do not have permission to perform this action.";
+  }
+  return error?.response?.data?.message || error?.message || fallback;
+};
 
 const statusClass = (status) => {
   switch (status) {
@@ -35,14 +39,22 @@ export default function FundingOpportunitiesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [activeTab, setActiveTab] = useState("list");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const isEditing = editingId !== null;
 
   const loadOpportunities = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -66,6 +78,16 @@ export default function FundingOpportunitiesScreen() {
 
   useEffect(() => { loadOpportunities(); }, [loadOpportunities]);
 
+  // Close the delete dialog with the Escape key
+  useEffect(() => {
+    if (!deleteTarget) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !deleting) setDeleteTarget(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteTarget, deleting]);
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return opportunities.filter((item) => {
@@ -83,10 +105,51 @@ export default function FundingOpportunitiesScreen() {
     CANCELLED: opportunities.filter((item) => item.status === "CANCELLED").length,
   }), [opportunities]);
 
+  // ====================================================
+  // FORM HELPERS
+  // ====================================================
+
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setActiveTab("create");
+    setFormError("");
+    setSuccess("");
+    setActionError("");
+  };
+
+  const openEdit = (item) => {
+    setForm({
+      title: item.title || "",
+      institution_funder: item.institution_funder || "",
+      description: item.description || "",
+    });
+    setEditingId(item.funding_id);
+    setActiveTab("create");
+    setFormError("");
+    setSuccess("");
+    setActionError("");
+  };
+
+  const backToList = () => {
+    resetForm();
+    setActiveTab("list");
+    setFormError("");
+  };
+
+  // ====================================================
+  // CREATE / UPDATE
+  // ====================================================
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setFormError("");
     setSuccess("");
+    setActionError("");
     const payload = {
       title: form.title.trim(),
       institution_funder: form.institution_funder.trim(),
@@ -98,20 +161,68 @@ export default function FundingOpportunitiesScreen() {
     }
     setSubmitting(true);
     try {
-      const response = await api.post("/funding", payload);
+      const response = isEditing
+        ? await api.put(`/funding/${editingId}`, payload)
+        : await api.post("/funding", payload);
+
       if (response.data?.success !== true) {
-        throw new Error(response.data?.message || "Unable to create funding opportunity");
+        throw new Error(
+          response.data?.message ||
+          (isEditing
+            ? "Unable to update funding opportunity"
+            : "Unable to create funding opportunity")
+        );
       }
-      setForm(EMPTY_FORM);
+
+      const message = isEditing
+        ? "Funding opportunity updated successfully."
+        : "Funding opportunity created successfully.";
+
+      resetForm();
       setActiveTab("list");
       setSearch("");
       setFilter("ALL");
-      setSuccess("Funding opportunity created successfully.");
+      setSuccess(message);
       await loadOpportunities(true);
     } catch (error) {
-      setFormError(errorMessage(error, "Failed to create funding opportunity"));
+      setFormError(
+        errorMessage(
+          error,
+          isEditing
+            ? "Failed to update funding opportunity"
+            : "Failed to create funding opportunity"
+        )
+      );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // ====================================================
+  // DELETE
+  // ====================================================
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setActionError("");
+    setSuccess("");
+    try {
+      const response = await api.delete(`/funding/${deleteTarget.funding_id}`);
+      if (response.data?.success === false) {
+        throw new Error(response.data.message || "Unable to delete funding opportunity");
+      }
+      setOpportunities((old) =>
+        old.filter((item) => item.funding_id !== deleteTarget.funding_id)
+      );
+      setExpandedId((old) => (old === deleteTarget.funding_id ? null : old));
+      setDeleteTarget(null);
+      setSuccess("Funding opportunity deleted successfully.");
+    } catch (error) {
+      setDeleteTarget(null);
+      setActionError(errorMessage(error, "Failed to delete funding opportunity"));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -127,24 +238,27 @@ export default function FundingOpportunitiesScreen() {
 
       <div role="tablist" aria-label="Funding opportunity sections" className="flex flex-wrap gap-2 border-b border-neutral-200">
         <button type="button" role="tab" aria-selected={activeTab === "list"}
-          onClick={() => { setActiveTab("list"); setFormError(""); }}
+          onClick={backToList}
           className={`px-4 py-3 text-sm font-semibold transition border-b-2 ${activeTab === "list" ? "border-[#201E64] text-[#201E64]" : "border-transparent text-neutral-500 hover:text-[#201E64]"}`}>
           All Funding Opportunities
         </button>
         <button type="button" role="tab" aria-selected={activeTab === "create"}
-          onClick={() => { setActiveTab("create"); setFormError(""); setSuccess(""); }}
+          onClick={() => { if (!(activeTab === "create" && isEditing)) openCreate(); }}
           className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold transition border-b-2 ${activeTab === "create" ? "border-[#201E64] text-[#201E64]" : "border-transparent text-neutral-500 hover:text-[#201E64]"}`}>
-          <Plus size={16} /> Create Funding Opportunity
+          {isEditing ? <Pencil size={16} /> : <Plus size={16} />}
+          {isEditing ? "Edit Funding Opportunity" : "Create Funding Opportunity"}
         </button>
       </div>
 
       {success && activeTab === "list" && <div role="status" className="flex items-center gap-2 border border-green-200 bg-green-50 p-3 text-sm text-green-800"><CheckCircle2 size={18} />{success}</div>}
 
+      {actionError && activeTab === "list" && <div role="alert" className="flex items-start gap-2 border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={18} className="mt-0.5 shrink-0" />{actionError}</div>}
+
       {activeTab === "create" && (
         <section className="border border-neutral-200 bg-white shadow-sm">
           <div className="border-b border-neutral-100 px-4 py-4 sm:px-6">
-            <h2 className="text-lg font-bold text-[#201E64]">Create Funding Opportunity</h2>
-            <p className="mt-1 text-xs text-neutral-500">Enter the funding programme details below.</p>
+            <h2 className="text-lg font-bold text-[#201E64]">{isEditing ? "Edit Funding Opportunity" : "Create Funding Opportunity"}</h2>
+            <p className="mt-1 text-xs text-neutral-500">{isEditing ? "Update the funding programme details below." : "Enter the funding programme details below."}</p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -165,13 +279,15 @@ export default function FundingOpportunitiesScreen() {
                 placeholder="Describe the funding opportunity, eligibility requirements and how it supports businesses..."
                 className="mt-2 w-full resize-y border border-neutral-300 bg-white px-3 py-3 text-sm font-normal outline-none focus:border-[#201E64] focus:ring-1 focus:ring-[#201E64]" />
             </label>
-            <p className="text-xs text-neutral-500">New funding opportunities are published with an OPEN status automatically.</p>
+            {!isEditing && <p className="text-xs text-neutral-500">New funding opportunities are published with an OPEN status automatically.</p>}
             {formError && <p role="alert" className="flex items-start gap-2 border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={18} className="shrink-0" />{formError}</p>}
             <div className="flex flex-col-reverse gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
-              <button type="button" disabled={submitting} onClick={() => { setActiveTab("list"); setFormError(""); }} className="border border-neutral-300 px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={submitting} onClick={backToList} className="border border-neutral-300 px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">Cancel</button>
               <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 bg-[#201E64] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#302C85] disabled:cursor-not-allowed disabled:opacity-60">
-                {submitting ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}
-                {submitting ? "Publishing..." : "Publish Opportunity"}
+                {submitting ? <Loader2 size={17} className="animate-spin" /> : isEditing ? <Save size={17} /> : <Plus size={17} />}
+                {submitting
+                  ? (isEditing ? "Saving..." : "Publishing...")
+                  : (isEditing ? "Save Changes" : "Publish Opportunity")}
               </button>
             </div>
           </form>
@@ -220,7 +336,7 @@ export default function FundingOpportunitiesScreen() {
             <p className="mt-1 max-w-sm text-sm text-neutral-500">{opportunities.length === 0 ? "Create your first funding opportunity to see it here." : "Try another search or select a different status."}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3 sm:p-5">
+          <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-5">
             {filtered.map((item) => {
               const expanded = expandedId === item.funding_id;
               return (
@@ -241,6 +357,18 @@ export default function FundingOpportunitiesScreen() {
                       </button>
                     </div>
                     {expanded && <div className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500">Published by: {[item.publisher_first_name, item.publisher_last_name].filter(Boolean).join(" ") || "ED Team"}</div>}
+
+                    {/* CARD ACTIONS */}
+                    <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
+                      <button type="button" onClick={() => openEdit(item)}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-neutral-300 px-3 text-xs font-semibold text-[#201E64] hover:bg-neutral-50">
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button type="button" onClick={() => setDeleteTarget(item)}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
+                        <Trash2 size={14} /> Delete
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -249,6 +377,39 @@ export default function FundingOpportunitiesScreen() {
         )}
       </section>
         </>
+      )}
+
+      {/* DELETE CONFIRMATION */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => { if (!deleting) setDeleteTarget(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-funding-title"
+            className="w-full max-w-md border border-neutral-200 bg-white p-5 shadow-lg"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-red-50">
+                <Trash2 size={20} className="text-red-700" />
+              </div>
+              <div className="min-w-0">
+                <h2 id="delete-funding-title" className="text-base font-bold text-[#201E64]">Delete Funding Opportunity</h2>
+                <p className="mt-1 break-words text-sm leading-6 text-neutral-600">
+                  Are you sure you want to delete <span className="font-bold">{deleteTarget.title}</span>? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setDeleteTarget(null)} disabled={deleting}
+                className="border border-neutral-300 px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
+                Cancel
+              </button>
+              <button type="button" onClick={handleConfirmDelete} disabled={deleting}
+                className="inline-flex items-center justify-center gap-2 bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60">
+                {deleting ? <Loader2 size={17} className="animate-spin" /> : <Trash2 size={17} />}
+                {deleting ? "Deleting..." : "Delete Opportunity"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

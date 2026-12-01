@@ -1,3 +1,4 @@
+
 import React, {
   createContext,
   useContext,
@@ -41,22 +42,21 @@ export function AuthProvider({ children }) {
         throw new Error("Invalid refresh response");
       }
 
-      // Update Axios authentication
       setAccessToken(newToken);
-
-      // Update React authentication state
       setToken(newToken);
       setUser(restoredUser);
 
     } catch (error) {
       console.error(
         "Session restoration failed:",
-        error
+        error.response?.data || error.message
       );
 
       setAccessToken(null);
       setToken(null);
       setUser(null);
+
+      disconnectChatSocket();
 
     } finally {
       setLoading(false);
@@ -72,7 +72,7 @@ export function AuthProvider({ children }) {
   }, [restoreSession]);
 
   // ====================================================
-  // LOGIN
+  // NORMAL EMAIL/PASSWORD LOGIN
   // ====================================================
 
   const login = async (email, password) => {
@@ -90,10 +90,36 @@ export function AuthProvider({ children }) {
       throw new Error("Invalid login response");
     }
 
-    // Update Axios authentication
     setAccessToken(newToken);
+    setToken(newToken);
+    setUser(loggedInUser);
 
-    // Update React authentication state
+    return loggedInUser;
+  };
+
+  // ====================================================
+  // GOOGLE LOGIN
+  // ====================================================
+
+  const googleLogin = async (credential) => {
+    if (!credential) {
+      throw new Error("Google credential is required.");
+    }
+
+    const response = await api.post("/auth/google", {
+      credential,
+    });
+
+    const {
+      token: newToken,
+      user: loggedInUser,
+    } = response.data.data || {};
+
+    if (!newToken || !loggedInUser) {
+      throw new Error("Invalid Google login response.");
+    }
+
+    setAccessToken(newToken);
     setToken(newToken);
     setUser(loggedInUser);
 
@@ -111,14 +137,13 @@ export function AuthProvider({ children }) {
     } catch (error) {
       console.error(
         "Logout request failed:",
-        error
+        error.response?.data || error.message
       );
 
     } finally {
-      // Clear Axios authentication
-      setAccessToken(null);
+      disconnectChatSocket();
 
-      // Clear React authentication state
+      setAccessToken(null);
       setToken(null);
       setUser(null);
     }
@@ -129,20 +154,19 @@ export function AuthProvider({ children }) {
   // ====================================================
 
   useEffect(() => {
-    // Connect only when the user is authenticated.
-    if (token && user) {
+    if (token) {
+      console.log("Connecting chat socket using authenticated token");
+
       connectChatSocket(token);
     } else {
       disconnectChatSocket();
     }
 
-    // Disconnect when authentication changes
-    // or AuthProvider unmounts.
-    return () => {
-      disconnectChatSocket();
-    };
-
-  }, [token, user]);
+    // IMPORTANT:
+    // Do not disconnect in the effect cleanup.
+    // This is a shared socket instance.
+    // Logout and session expiration handle disconnection.
+  }, [token]);
 
   // ====================================================
   // HANDLE AUTOMATIC TOKEN REFRESH
@@ -153,16 +177,11 @@ export function AuthProvider({ children }) {
       const newToken = event.detail?.token;
       const refreshedUser = event.detail?.user;
 
-      if (!newToken) {
-        return;
-      }
+      if (!newToken) return;
 
-      // Axios already updated its token.
-      // Synchronize React state with the new token.
+      setAccessToken(newToken);
       setToken(newToken);
 
-      // Update user only if the refresh response
-      // includes user information.
       if (refreshedUser) {
         setUser(refreshedUser);
       }
@@ -173,11 +192,11 @@ export function AuthProvider({ children }) {
     // ==================================================
 
     const handleSessionExpired = () => {
+      disconnectChatSocket();
+
       setAccessToken(null);
       setToken(null);
       setUser(null);
-
-      disconnectChatSocket();
     };
 
     window.addEventListener(
@@ -215,6 +234,7 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(user && token),
         login,
+        googleLogin,
         logout,
         restoreSession,
       }}

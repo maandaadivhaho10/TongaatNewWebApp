@@ -60,7 +60,7 @@ export const STEPS = [
   {
     title: "Personal",
     heading: "Personal information",
-    text: "Tell us about the person registering the business.",
+    text: "Confirm or update the details of the person registering the business.",
   },
   {
     title: "Business",
@@ -78,6 +78,11 @@ export const STEPS = [
     text: "Add previous clients who can confirm your work.",
   },
 ];
+// ======================================================
+// TITLES
+// ======================================================
+export const TITLES = ["Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Other"];
+export const GENDERS = ["Male", "Female", "Other"];
 // ======================================================
 // INDUSTRIES
 // ======================================================
@@ -200,6 +205,7 @@ export const INITIAL = {
   // Personal
   firstName: "",
   lastName: "",
+  title: "",
   idNumber: "",
   gender: "",
   phone: "",
@@ -298,12 +304,14 @@ export function validate(step, form) {
   const emailOk = (value) =>
     /^\S+@\S+\.\S+$/.test(value);
   // PERSONAL
+  // first name, surname, ID number and phone are required.
+  // Title is optional. Gender and email are read-only and come from the account.
   if (step === 0) {
     need("firstName", "Enter your first name");
     need("lastName", "Enter your surname");
     if (
       !/^\d{13}$/.test(
-        form.idNumber.replace(/\s/g, "")
+        String(form.idNumber ?? "").replace(/\s/g, "")
       )
     ) {
       errors.idNumber =
@@ -312,7 +320,7 @@ export function validate(step, form) {
     need("gender", "Select your gender");
     if (
       !/^\+?\d{9,15}$/.test(
-        form.phone.replace(/[\s-]/g, "")
+        String(form.phone ?? "").replace(/[\s-]/g, "")
       )
     ) {
       errors.phone = "Enter a valid phone number";

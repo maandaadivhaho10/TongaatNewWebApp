@@ -18,10 +18,32 @@ import {
   AlertCircle,
   RefreshCw,
   Loader2,
+  Pencil,
+  Trash2,
+  Save,
 } from "lucide-react";
 
 const NAVY = "#201E64";
 const EVENTS_ENDPOINT = "/esd-activities";
+
+const STATUS_OPTIONS = [
+  { value: "SCHEDULED", label: "Scheduled" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
+const STATUS_STYLES = {
+  SCHEDULED: "bg-[#201E64]/10 text-[#201E64]",
+  COMPLETED: "bg-green-50 text-green-700",
+  CANCELLED: "bg-red-50 text-red-700",
+};
+
+const EMPTY_FORM = {
+  name: "",
+  description: "",
+  date: "",
+  status: "SCHEDULED",
+};
 
 // ======================================================
 // API
@@ -58,10 +80,16 @@ async function requestActivities(path = "", options = {}) {
       );
     }
 
+    if (error.response?.status === 403) {
+      throw new Error(
+        "You do not have permission to perform this action."
+      );
+    }
+
     throw new Error(
       error.response?.data?.message ||
       error.message ||
-      "Unable to load events."
+      "Unable to complete the request."
     );
   }
 }
@@ -83,6 +111,7 @@ function normalizeActivity(activity) {
           ? new Date(rawDate).toISOString().slice(0, 10)
           : "",
     description: activity.description || "",
+    status: activity.status || "SCHEDULED",
   };
 }
 
@@ -104,6 +133,13 @@ function formatDate(date) {
   });
 }
 
+function statusLabel(status) {
+  return (
+    STATUS_OPTIONS.find((s) => s.value === status)
+      ?.label || status
+  );
+}
+
 // ======================================================
 // MAIN SCREEN
 // ======================================================
@@ -118,17 +154,20 @@ export default function MeetingsWorkshopsScreen() {
   const [activeTab, setActiveTab] = useState("events");
   const [search, setSearch] = useState("");
 
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    date: "",
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
 
   const [success, setSuccess] = useState("");
   const [expanded, setExpanded] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const isEditing = editingId !== null;
 
   // ====================================================
   // FETCH EVENTS
@@ -174,6 +213,21 @@ export default function MeetingsWorkshopsScreen() {
     loadEvents,
   ]);
 
+  // Close the delete dialog with the Escape key
+  useEffect(() => {
+    if (!deleteTarget) return undefined;
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !deleting) {
+        setDeleteTarget(null);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () =>
+      window.removeEventListener("keydown", onKeyDown);
+  }, [deleteTarget, deleting]);
+
   // ====================================================
   // FILTER EVENTS
   // ====================================================
@@ -182,14 +236,49 @@ export default function MeetingsWorkshopsScreen() {
     const q = search.trim().toLowerCase();
 
     return events.filter((item) =>
-      `${item.name || ""} ${item.description || ""} ${item.date || ""}`
+      `${item.name || ""} ${item.description || ""} ${item.date || ""} ${statusLabel(item.status)}`
         .toLowerCase()
         .includes(q)
     );
   }, [events, search]);
 
   // ====================================================
-  // CREATE EVENT
+  // FORM HELPERS
+  // ====================================================
+
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setActiveTab("form");
+    setError("");
+    setSuccess("");
+  };
+
+  const openEdit = (item) => {
+    setForm({
+      name: item.name || "",
+      description: item.description || "",
+      date: item.date || "",
+      status: item.status || "SCHEDULED",
+    });
+    setEditingId(item.id);
+    setActiveTab("form");
+    setError("");
+    setSuccess("");
+  };
+
+  const backToList = () => {
+    resetForm();
+    setActiveTab("events");
+    setError("");
+  };
+
+  // ====================================================
+  // CREATE / UPDATE EVENT
   // ====================================================
 
   async function handleSubmit(e) {
@@ -215,43 +304,83 @@ export default function MeetingsWorkshopsScreen() {
     try {
       // Send a plain object to Axios.
       // Do not use JSON.stringify here.
-      await requestActivities("", {
-        method: "POST",
-        body: {
-          name,
-          description,
-          activity_date,
-        },
-      });
+      if (isEditing) {
+        await requestActivities(`/${editingId}`, {
+          method: "PUT",
+          body: {
+            name,
+            description,
+            activity_date,
+            status: form.status,
+          },
+        });
+      } else {
+        await requestActivities("", {
+          method: "POST",
+          body: {
+            name,
+            description,
+            activity_date,
+          },
+        });
+      }
 
-      setForm({
-        name: "",
-        description: "",
-        date: "",
-      });
+      const message = isEditing
+        ? "Event updated successfully."
+        : "Event created successfully.";
 
+      resetForm();
       setActiveTab("events");
       setSearch("");
 
       await loadEvents();
 
-      setSuccess(
-        "Event created successfully."
-      );
+      setSuccess(message);
     } catch (err) {
       setError(
-        err.message || "Failed to create event."
+        err.message ||
+          (isEditing
+            ? "Failed to update event."
+            : "Failed to create event.")
       );
     } finally {
       setSaving(false);
     }
   }
 
-  const openCreate = () => {
-    setActiveTab("create");
+  // ====================================================
+  // DELETE EVENT
+  // ====================================================
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleting) return;
+
+    setDeleting(true);
     setError("");
     setSuccess("");
-  };
+
+    try {
+      await requestActivities(`/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+
+      setEvents((old) =>
+        old.filter((item) => item.id !== deleteTarget.id)
+      );
+      setExpanded((old) =>
+        old.filter((id) => id !== deleteTarget.id)
+      );
+      setDeleteTarget(null);
+      setSuccess("Event deleted successfully.");
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(
+        err.message || "Failed to delete event."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const inputClass = `
     w-full border border-neutral-300 bg-white
@@ -326,10 +455,7 @@ export default function MeetingsWorkshopsScreen() {
       >
         <button
           type="button"
-          onClick={() => {
-            setActiveTab("events");
-            setError("");
-          }}
+          onClick={backToList}
           className={`flex h-11 items-center gap-2 border-b-2 px-4 text-xs font-bold ${
             activeTab === "events"
               ? "border-[#201E64] text-[#201E64]"
@@ -346,15 +472,25 @@ export default function MeetingsWorkshopsScreen() {
 
         <button
           type="button"
-          onClick={openCreate}
+          onClick={() => {
+            if (activeTab === "form" && isEditing) {
+              // Already editing: stay on the form
+              return;
+            }
+            openCreate();
+          }}
           className={`flex h-11 items-center gap-2 border-b-2 px-4 text-xs font-bold ${
-            activeTab === "create"
+            activeTab === "form"
               ? "border-[#201E64] text-[#201E64]"
               : "border-transparent text-neutral-500 hover:text-[#201E64]"
           }`}
         >
-          <Plus className="h-4 w-4" />
-          Create Event
+          {isEditing ? (
+            <Pencil className="h-4 w-4" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+          {isEditing ? "Edit Event" : "Create Event"}
         </button>
       </nav>
 
@@ -439,17 +575,28 @@ export default function MeetingsWorkshopsScreen() {
               Loading events...
             </div>
           ) : filtered.length ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => (
                 <article
                   key={item.id}
-                  className="min-w-0 border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-[#201E64]/30"
+                  className="flex min-w-0 flex-col border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-[#201E64]/30"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center bg-[#201E64]/10">
-                    <FileText
-                      className="h-4 w-4"
-                      style={{ color: NAVY }}
-                    />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center bg-[#201E64]/10">
+                      <FileText
+                        className="h-4 w-4"
+                        style={{ color: NAVY }}
+                      />
+                    </div>
+
+                    <span
+                      className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                        STATUS_STYLES[item.status] ||
+                        "bg-neutral-100 text-neutral-600"
+                      }`}
+                    >
+                      {statusLabel(item.status)}
+                    </span>
                   </div>
 
                   <p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
@@ -484,7 +631,7 @@ export default function MeetingsWorkshopsScreen() {
                   {item.description.length > 130 && (
                     <button
                       type="button"
-                      className="mt-2 text-xs font-semibold text-[#201E64]"
+                      className="mt-2 self-start text-xs font-semibold text-[#201E64]"
                       onClick={() =>
                         setExpanded((old) =>
                           old.includes(item.id)
@@ -500,6 +647,27 @@ export default function MeetingsWorkshopsScreen() {
                         : "See more"}
                     </button>
                   )}
+
+                  {/* CARD ACTIONS */}
+                  <div className="mt-auto flex gap-2 border-t border-neutral-100 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-neutral-300 px-3 text-xs font-semibold text-[#201E64] hover:bg-neutral-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -513,18 +681,20 @@ export default function MeetingsWorkshopsScreen() {
         </section>
       ) : (
 
-        /* CREATE EVENT FORM */
+        /* CREATE / EDIT EVENT FORM */
         <section className="mx-auto mt-5 max-w-3xl">
           <div className="mb-4">
             <h2
               className="text-base font-bold sm:text-lg"
               style={{ color: NAVY }}
             >
-              Create Event
+              {isEditing ? "Edit Event" : "Create Event"}
             </h2>
 
             <p className="mt-1 text-xs text-neutral-500">
-              Enter the event name, description and date.
+              {isEditing
+                ? "Update the event details, date and status."
+                : "Enter the event name, description and date."}
             </p>
           </div>
 
@@ -613,14 +783,45 @@ export default function MeetingsWorkshopsScreen() {
               />
             </div>
 
+            {/* STATUS (edit only) */}
+            {isEditing && (
+              <div className="mt-4">
+                <label
+                  htmlFor="event-status"
+                  className="mb-1.5 block text-xs font-semibold text-neutral-700"
+                >
+                  Status
+                </label>
+
+                <select
+                  id="event-status"
+                  name="status"
+                  value={form.status}
+                  onChange={(e) =>
+                    setForm((old) => ({
+                      ...old,
+                      status: e.target.value,
+                    }))
+                  }
+                  className={`h-10 ${inputClass}`}
+                >
+                  {STATUS_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* FORM BUTTONS */}
             <div className="mt-5 flex flex-col-reverse gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("events");
-                  setError("");
-                }}
+                onClick={backToList}
                 disabled={saving}
                 className="inline-flex h-10 items-center justify-center gap-2 border border-neutral-300 px-5 text-xs font-bold text-neutral-700 disabled:opacity-50"
               >
@@ -635,17 +836,90 @@ export default function MeetingsWorkshopsScreen() {
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isEditing ? (
+                  <Save className="h-4 w-4" />
                 ) : (
                   <Plus className="h-4 w-4" />
                 )}
 
                 {saving
-                  ? "Creating..."
-                  : "Create Event"}
+                  ? isEditing
+                    ? "Saving..."
+                    : "Creating..."
+                  : isEditing
+                    ? "Save Changes"
+                    : "Create Event"}
               </button>
             </div>
           </form>
         </section>
+      )}
+
+      {/* DELETE CONFIRMATION */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => {
+            if (!deleting) setDeleteTarget(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-event-title"
+            className="w-full max-w-md border border-neutral-200 bg-white p-5 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-red-50">
+                <Trash2 className="h-5 w-5 text-red-700" />
+              </div>
+
+              <div className="min-w-0">
+                <h2
+                  id="delete-event-title"
+                  className="text-base font-bold"
+                  style={{ color: NAVY }}
+                >
+                  Delete Event
+                </h2>
+
+                <p className="mt-1 break-words text-xs leading-5 text-neutral-600">
+                  Are you sure you want to delete{" "}
+                  <span className="font-bold">
+                    {deleteTarget.name}
+                  </span>
+                  ? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="inline-flex h-10 items-center justify-center border border-neutral-300 px-5 text-xs font-bold text-neutral-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="inline-flex h-10 items-center justify-center gap-2 bg-red-700 px-5 text-xs font-bold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+                {deleting ? "Deleting..." : "Delete Event"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

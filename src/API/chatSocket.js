@@ -1,17 +1,22 @@
+
 import { io } from "socket.io-client";
 
 // ======================================================
 // SOCKET.IO CONFIGURATION
 // ======================================================
 
-const SOCKET_URL = "https://tongaatbackend-testing.up.railway.app/";
+const SOCKET_URL = "http://localhost:5000";
 
 export const chatSocket = io(SOCKET_URL, {
   autoConnect: false,
   withCredentials: true,
+
   reconnection: true,
-  reconnectionAttempts: 5,
+  reconnectionAttempts: Infinity,
   reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
+
+  timeout: 20000,
 });
 
 // ======================================================
@@ -26,8 +31,7 @@ export const connectChatSocket = (token) => {
     return;
   }
 
-  // Avoid reconnecting if already connected
-  // with the same token.
+  // Avoid unnecessary reconnects.
   if (
     chatSocket.connected &&
     chatSocket.auth?.token === token
@@ -35,15 +39,16 @@ export const connectChatSocket = (token) => {
     return;
   }
 
-  // Update the JWT for socket authentication.
+  // Update JWT authentication.
   chatSocket.auth = { token };
 
-  // Disconnect an existing connection if the token changed.
-  if (chatSocket.connected) {
+  // Stop an existing connection attempt or connection
+  // if the authentication token has changed.
+  if (chatSocket.active) {
     chatSocket.disconnect();
   }
 
-  // Establish the connection.
+  // Establish connection using the updated JWT.
   chatSocket.connect();
 };
 
@@ -52,9 +57,10 @@ export const connectChatSocket = (token) => {
 // ======================================================
 
 export const disconnectChatSocket = () => {
-  chatSocket.disconnect();
+  if (chatSocket.active) {
+    chatSocket.disconnect();
+  }
 
-  // Clear authentication information.
   chatSocket.auth = {};
 };
 
@@ -77,8 +83,33 @@ chatSocket.on("connect_error", (error) => {
 });
 
 chatSocket.on("disconnect", (reason) => {
-  console.log(
+  console.warn(
     "Socket.IO disconnected:",
     reason
+  );
+});
+
+// ======================================================
+// RECONNECTION EVENTS
+// ======================================================
+
+chatSocket.io.on("reconnect_attempt", (attempt) => {
+  console.log(
+    "Socket.IO reconnection attempt:",
+    attempt
+  );
+});
+
+chatSocket.io.on("reconnect", (attempt) => {
+  console.log(
+    "Socket.IO reconnected after attempts:",
+    attempt
+  );
+});
+
+chatSocket.io.on("reconnect_error", (error) => {
+  console.error(
+    "Socket.IO reconnection error:",
+    error.message
   );
 });

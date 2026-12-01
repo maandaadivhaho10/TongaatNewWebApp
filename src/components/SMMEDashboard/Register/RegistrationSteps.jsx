@@ -1,18 +1,30 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { TextInput, Select, SectorSelect, YesNo, FileField, SubHead } from "./RegistrationFields";
-import { BEE_LEVELS, REVENUE, FOCUS, NAVY, PROFILE_FILE_MB, MATURITY_FILE_MB } from "./registrationConfig";
+import { BEE_LEVELS, REVENUE, TITLES, GENDERS, FOCUS, NAVY, PROFILE_FILE_MB, MATURITY_FILE_MB } from "./registrationConfig";
 
 export default function RegistrationSteps({ step, f, errors, set, setVal, setFile, setSector, setForm, clear, setClient, addClient, removeClient, grid }) {
+  // If the stored gender isn't one of the standard options, still show it as selectable.
+  const genderOptions =
+    f.gender && !GENDERS.includes(f.gender) ? [...GENDERS, f.gender] : GENDERS;
+
   return (
     <>
       {/* ============================================
-          STEP 1 - PERSONAL
+          STEP 1 - PERSONAL (editable)
       ============================================ */}
       {step === 0 && (
         <div className={grid}>
+          <Select
+            label="Title"
+            value={f.title}
+            onChange={set("title")}
+            error={errors.title}
+            options={TITLES}
+            placeholder="Select title (optional)"
+            className="sm:col-span-2"
+          />
           <TextInput
-            readOnly
             label="First name"
             value={f.firstName}
             onChange={set("firstName")}
@@ -20,7 +32,6 @@ export default function RegistrationSteps({ step, f, errors, set, setVal, setFil
             autoComplete="given-name"
           />
           <TextInput
-            readOnly
             label="Surname"
             value={f.lastName}
             onChange={set("lastName")}
@@ -28,30 +39,29 @@ export default function RegistrationSteps({ step, f, errors, set, setVal, setFil
             autoComplete="family-name"
           />
           <TextInput
-            readOnly
             label="ID number"
             value={f.idNumber}
             onChange={set("idNumber")}
             error={errors.idNumber}
             inputMode="numeric"
             maxLength={13}
-            hint="13-digit South African ID number"
+            hint="13-digit South African ID number (required)"
           />
           <TextInput
-            readOnly
-            label="Gender"
-            value={f.gender}
-            onChange={set("gender")}
-            error={errors.gender}
-          />
-          <TextInput
-            readOnly
             label="Phone number"
             type="tel"
             value={f.phone}
             onChange={set("phone")}
             error={errors.phone}
             autoComplete="tel"
+          />
+          <Select
+            label="Gender"
+            value={f.gender}
+            onChange={set("gender")}
+            error={errors.gender}
+            options={genderOptions}
+            placeholder="Select gender"
           />
           <TextInput
             readOnly
@@ -64,6 +74,10 @@ export default function RegistrationSteps({ step, f, errors, set, setVal, setFil
           />
         </div>
       )}
+
+      {/* ============================================
+          STEP 2 - BUSINESS  (unchanged from here down)
+      ============================================ */}
       {/* ============================================
           STEP 2 - BUSINESS
       ============================================ */}

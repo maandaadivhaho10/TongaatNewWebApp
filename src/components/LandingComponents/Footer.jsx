@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
   Building2,
@@ -39,346 +40,168 @@ export default function Footer({ onOpenAuth }) {
       id="about"
       className="bg-white text-neutral-600 border-t border-[#201E64]/10"
     >
-
-      {/* Main Footer Directory */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
 
-          {/* Brand Info & Mission */}
+          {/* Brand Information */}
           <div className="lg:col-span-2 space-y-5">
 
             <div className="flex items-center space-x-3">
-
               <div className="w-9 h-9 rounded-xl bg-[#201E64] flex items-center justify-center text-white shadow-sm">
                 <Building2 className="w-4 h-4 text-white" />
               </div>
 
               <div>
-
                 <span className="text-lg font-bold tracking-tight text-neutral-900">
-                  AgriData{' '}
-                  <span className="text-[#201E64] font-medium">
-                    ESD
-                  </span>
+                  MENTEC
                 </span>
 
                 <span className="block text-[11px] font-medium text-neutral-500">
                   Enterprise & Supplier Development Platform
                 </span>
-
               </div>
-
             </div>
 
             <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-sm font-normal">
-              Empowering emerging enterprises, suppliers, and entrepreneurs to access opportunities,
-              corporate supply chain programmes, and technical capacity-building support.
+              Empowering emerging enterprises, suppliers, and entrepreneurs
+              to access opportunities, corporate supply chain programmes,
+              and technical capacity-building support.
             </p>
 
             {/* Social Media Links */}
             <div className="pt-2">
-
               <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block mb-3">
                 Connect With Us
               </span>
 
               <div className="flex items-center space-x-2.5">
-
-                <a
-                  href="https://linkedin.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="LinkedIn"
-                  className="
-                    w-8 h-8
-                    rounded-lg
-                    bg-[#201E64]/5
-                    hover:bg-[#201E64]
-                    text-[#201E64]
-                    hover:text-white
-                    flex items-center justify-center
-                    border border-[#201E64]/10
-                    transition-colors
-                  "
-                >
+                <a href="https://linkedin.com" target="_blank" rel="noreferrer" aria-label="LinkedIn"
+                  className="w-8 h-8 rounded-lg bg-[#201E64]/5 hover:bg-[#201E64] text-[#201E64] hover:text-white flex items-center justify-center border border-[#201E64]/10 transition-colors">
                   <LinkedInIcon className="w-3.5 h-3.5" />
                 </a>
 
-                <a
-                  href="https://twitter.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Twitter / X"
-                  className="
-                    w-8 h-8
-                    rounded-lg
-                    bg-[#201E64]/5
-                    hover:bg-[#201E64]
-                    text-[#201E64]
-                    hover:text-white
-                    flex items-center justify-center
-                    border border-[#201E64]/10
-                    transition-colors
-                  "
-                >
+                <a href="https://twitter.com" target="_blank" rel="noreferrer" aria-label="Twitter / X"
+                  className="w-8 h-8 rounded-lg bg-[#201E64]/5 hover:bg-[#201E64] text-[#201E64] hover:text-white flex items-center justify-center border border-[#201E64]/10 transition-colors">
                   <TwitterXIcon className="w-3 h-3" />
                 </a>
 
-                <a
-                  href="https://facebook.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Facebook"
-                  className="
-                    w-8 h-8
-                    rounded-lg
-                    bg-[#201E64]/5
-                    hover:bg-[#201E64]
-                    text-[#201E64]
-                    hover:text-white
-                    flex items-center justify-center
-                    border border-[#201E64]/10
-                    transition-colors
-                  "
-                >
+                <a href="https://facebook.com" target="_blank" rel="noreferrer" aria-label="Facebook"
+                  className="w-8 h-8 rounded-lg bg-[#201E64]/5 hover:bg-[#201E64] text-[#201E64] hover:text-white flex items-center justify-center border border-[#201E64]/10 transition-colors">
                   <FacebookIcon className="w-3.5 h-3.5" />
                 </a>
 
-                <a
-                  href="https://youtube.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="YouTube"
-                  className="
-                    w-8 h-8
-                    rounded-lg
-                    bg-[#201E64]/5
-                    hover:bg-[#201E64]
-                    text-[#201E64]
-                    hover:text-white
-                    flex items-center justify-center
-                    border border-[#201E64]/10
-                    transition-colors
-                  "
-                >
+                <a href="https://youtube.com" target="_blank" rel="noreferrer" aria-label="YouTube"
+                  className="w-8 h-8 rounded-lg bg-[#201E64]/5 hover:bg-[#201E64] text-[#201E64] hover:text-white flex items-center justify-center border border-[#201E64]/10 transition-colors">
                   <YouTubeIcon className="w-3.5 h-3.5" />
                 </a>
-
               </div>
-
             </div>
-
           </div>
 
-          {/* Column 1: Capabilities & Platform */}
+          {/* Platform */}
           <div className="space-y-4">
-
             <h3 className="text-xs font-bold text-[#201E64] uppercase tracking-wider">
               Platform
             </h3>
 
             <ul className="space-y-2.5 text-xs">
-
-              <li>
-                <a
-                  href="#capabilities"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  Business Opportunities
-                </a>
-              </li>
-
-              <li>
-                <a
-                  href="#capabilities"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  Supplier Development
-                </a>
-              </li>
-
-              <li>
-                <a
-                  href="#capabilities"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  Business Support
-                </a>
-              </li>
-
-              <li>
-                <a
-                  href="#capabilities"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  Enterprise Growth
-                </a>
-              </li>
-
-              <li>
-                <a
-                  href="#trust-network"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  Corporate Network
-                </a>
-              </li>
-
+              <li><a href="#capabilities" className="text-neutral-600 hover:text-[#201E64] transition-colors">Business Opportunities</a></li>
+              <li><a href="#capabilities" className="text-neutral-600 hover:text-[#201E64] transition-colors">Supplier Development</a></li>
+              <li><a href="#capabilities" className="text-neutral-600 hover:text-[#201E64] transition-colors">Business Support</a></li>
+              <li><a href="#capabilities" className="text-neutral-600 hover:text-[#201E64] transition-colors">Enterprise Growth</a></li>
+              <li><a href="#trust-network" className="text-neutral-600 hover:text-[#201E64] transition-colors">Corporate Network</a></li>
             </ul>
-
           </div>
 
-          {/* Column 2: Navigation & About */}
+          {/* About & Process */}
           <div className="space-y-4">
-
             <h3 className="text-xs font-bold text-[#201E64] uppercase tracking-wider">
               About & Process
             </h3>
 
             <ul className="space-y-2.5 text-xs">
+              <li><a href="#about" className="text-neutral-600 hover:text-[#201E64] transition-colors">About MENTEC</a></li>
+              <li><a href="#how-it-works" className="text-neutral-600 hover:text-[#201E64] transition-colors">How It Works</a></li>
 
               <li>
-                <a
-                  href="#about"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  About AgriData ESD
-                </a>
-              </li>
-
-              <li>
-                <a
-                  href="#how-it-works"
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors"
-                >
-                  How It Works
-                </a>
-              </li>
-
-              <li>
-                <button
-                  onClick={() => onOpenAuth('signup')}
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors text-left"
-                >
+                <button onClick={() => onOpenAuth('signup')}
+                  className="text-neutral-600 hover:text-[#201E64] transition-colors text-left">
                   Register Business
                 </button>
               </li>
 
               <li>
-                <button
-                  onClick={() => onOpenAuth('signin')}
-                  className="text-neutral-600 hover:text-[#201E64] transition-colors text-left"
-                >
+                <button onClick={() => onOpenAuth('signin')}
+                  className="text-neutral-600 hover:text-[#201E64] transition-colors text-left">
                   Supplier Portal Sign In
                 </button>
               </li>
-
             </ul>
-
           </div>
 
-          {/* Column 3: Contact & Desk */}
+          {/* Contact */}
           <div id="contact" className="space-y-4">
-
             <h3 className="text-xs font-bold text-[#201E64] uppercase tracking-wider">
-              Contact & Desk
+              Contact MENTEC
             </h3>
 
             <ul className="space-y-3 text-xs text-neutral-600">
 
               <li className="flex items-start space-x-2.5">
-
                 <MapPin className="w-3.5 h-3.5 text-[#201E64] shrink-0 mt-0.5" />
-
                 <span>
-                  Enterprise Hub, Sandton & Pretoria, South Africa
+                  De Forte Street, Braamfontein, Johannesburg, South Africa
                 </span>
-
               </li>
 
               <li className="flex items-center space-x-2.5">
-
                 <Mail className="w-3.5 h-3.5 text-[#201E64] shrink-0" />
-
-                <a
-                  href="mailto:support@agridata-esd.co.za"
-                  className="hover:text-[#201E64] transition-colors"
-                >
-                  support@agridata-esd.co.za
+                <a href="mailto:adivhaho@mentecfoundation.sa.org"
+                  className="hover:text-[#201E64] transition-colors break-all">
+                  adivhaho@mentecfoundation.sa.org
                 </a>
-
-              </li>
-
-              <li className="flex items-center space-x-2.5">
-
-                <Phone className="w-3.5 h-3.5 text-[#201E64] shrink-0" />
-
-                <span>
-                  +27 (0) 11 892 4500
-                </span>
-
               </li>
 
               <li className="pt-2">
-
                 <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-[#201E64]/5 border border-[#201E64]/10 text-[11px] text-[#201E64]">
-
                   <ShieldCheck className="w-3 h-3 text-[#201E64]" />
-
-                  <span>POPIA & CIPC Compliant</span>
-
+                  <span>POPIA Compliance</span>
                 </div>
-
               </li>
 
             </ul>
-
           </div>
 
         </div>
 
-        {/* Legal & Copyright Sub-Footer */}
+        {/* Copyright */}
         <div className="mt-14 pt-8 border-t border-[#201E64]/10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
 
           <div>
-            © {currentYear} AgriData Enterprise & Supplier Development (Pty) Ltd. All rights reserved.
+            © {currentYear} MENTEC FOUNDATION. All rights reserved.
           </div>
 
           <div className="flex flex-wrap items-center gap-6">
-
-            <a
-              href="#privacy"
-              className="hover:text-[#201E64] transition-colors"
-            >
+            <a href="#privacy" className="hover:text-[#201E64] transition-colors">
               Privacy Policy
             </a>
 
             <span className="text-[#201E64]/30">•</span>
 
-            <a
-              href="#terms"
-              className="hover:text-[#201E64] transition-colors"
-            >
+            <a href="#terms" className="hover:text-[#201E64] transition-colors">
               Terms & Conditions
             </a>
 
             <span className="text-[#201E64]/30">•</span>
 
-            <a
-              href="#popia"
-              className="hover:text-[#201E64] transition-colors"
-            >
+            <a href="#popia" className="hover:text-[#201E64] transition-colors">
               POPIA Compliance
             </a>
-
           </div>
-
         </div>
 
       </div>
-
     </footer>
   );
 }
-
