@@ -31,10 +31,18 @@ export default function ContactInfo() {
       <div className="border-l-4 border-[#201E64] bg-white p-4 shadow-sm">
         <h3 className="text-xs font-bold text-[#201E64]">What can we help you with?</h3>
         <ul className="mt-2 space-y-1 text-xs leading-5 text-neutral-500">
-          {["Business profile assistance", "CIPC / CoReg documents", "Tax PIN assistance", "B-BBEE documentation", "ESD opportunities", "Business advisory support", "Technical portal support"].map((item) => (
-            <li key={item}>• {item}</li>
-          ))}
-        </ul>
+  {[
+    "General enquiries",
+    "Account and login assistance",
+    "Registration and profile support",
+    "Technical issues and error reporting",
+    "Funding and procurement enquiries",
+    "Business development assistance",
+    "Feedback and suggestions",
+  ].map((item) => (
+    <li key={item}>• {item}</li>
+  ))}
+</ul>
       </div>
     </aside>
   );

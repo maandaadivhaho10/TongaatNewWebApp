@@ -8,10 +8,15 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    },
+  },
   test: {
-        environment: "jsdom",
-        setupFiles: "./src/test/setup.js",
-        globals: true,
-        css: true
-    }
+    environment: "jsdom",
+    setupFiles: "./src/test/setup.js",
+    globals: true,
+    css: true,
+  },
 })

@@ -466,19 +466,10 @@ export default function CompanyRegistration() {
             >
               Registration submitted
             </h1>
-            <p
-              className="mx-auto mt-2 max-w-md text-sm leading-6 text-neutral-600"
-            >
-              Thank you, {f.firstName}. We
-              have received the registration
-              for{" "}
-              <span className="font-semibold text-neutral-800">
-                {f.businessName}
-              </span>
-              . Your information has been
-              submitted successfully and will
-              be reviewed.
-            </p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-neutral-600">
+  Thank you, {f.firstName}. Your registration has been successfully submitted.
+  Our team will review your information.
+</p>
           </div>
         ) : (
           <>

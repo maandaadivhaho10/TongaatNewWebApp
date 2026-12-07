@@ -3,7 +3,7 @@ import api from "../../../API/axiosInstance";
 export const CONTACT = {
   email: "adivhaho@mentecfoundationsa.org",
   phone: "0761411712",
-  hours: "Monday – Friday, 08:00 – 17:00",
+  hours: "Monday – Friday, 08:00 – 16:00",
 };
 
 export const INITIAL_FORM = { name: "", email: "", subject: "", message: "" };

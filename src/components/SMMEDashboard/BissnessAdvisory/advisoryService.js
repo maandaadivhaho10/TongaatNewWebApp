@@ -4,9 +4,16 @@ const ADVISORY_URL = "/advisory";
 const MY_REQUESTS_URL = "/advisory/my-requests";
 
 export const SUPPORT_AREAS = [
-  "Financial Management", "Marketing & Sales", "Business Strategy",
-  "Business Compliance", "Procurement & Tenders", "Business Operations",
-  "Human Resources", "Funding & Investment", "Growth & Expansion", "Other",
+  "Once-off advisory, mentorship",
+  "Company registration and CIPC compliance",
+  "B-BBEE compliance and certification",
+  "Industry-specific licences and certifications",
+  "Contractual and legal advisory",
+  "Regulatory compliance",
+  "Customer acquisition and retention",
+  "Proposal and company",
+  "Supplier registration and database onboarding",
+  "Understanding Procurement process and requirements",
 ];
 
 export const STATUS_STYLES = {

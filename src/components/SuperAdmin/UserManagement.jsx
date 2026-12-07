@@ -20,6 +20,7 @@ import {
   Ban,
   Save,
   FilterX,
+  Trash2,
 } from "lucide-react";
 
 import api from "../../API/axiosInstance";
@@ -53,6 +54,7 @@ const fullName = (user) =>
 
 const formatDate = (value) => {
   if (!value) return "Not available";
+
   const date = new Date(value);
 
   return Number.isNaN(date.getTime())
@@ -89,10 +91,12 @@ function UserDetailsModal({
   currentUserId,
   onClose,
   onUpdated,
+  onDeleted,
 }) {
   const [roleId, setRoleId] = useState(
     String(user.role_id)
   );
+
   const [status, setStatus] = useState(user.status);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -110,8 +114,11 @@ function UserDetailsModal({
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape" && !saving) {
-        if (confirmation) setConfirmation(null);
-        else onClose();
+        if (confirmation) {
+          setConfirmation(null);
+        } else {
+          onClose();
+        }
       }
     };
 
@@ -124,7 +131,11 @@ function UserDetailsModal({
       );
   }, [confirmation, saving, onClose]);
 
-  const handleSave = async (type) => {
+  // ====================================================
+  // OPEN CONFIRMATION
+  // ====================================================
+
+  const handleSave = (type) => {
     setError("");
     setSuccess("");
 
@@ -142,10 +153,34 @@ function UserDetailsModal({
     });
   };
 
+  // ====================================================
+  // DELETE USER CONFIRMATION
+  // ====================================================
+
+  const handleDelete = () => {
+    if (isSelf) {
+      setError("You cannot delete your own account.");
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+
+    setConfirmation({
+      type: "delete",
+      message: `Are you sure you want to permanently delete ${fullName(user)}? This action cannot be undone.`,
+    });
+  };
+
+  // ====================================================
+  // CONFIRM ACTION
+  // ====================================================
+
   const confirmSave = async () => {
     if (!confirmation || saving) return;
 
     const type = confirmation.type;
+
     setSaving(true);
     setError("");
     setSuccess("");
@@ -159,27 +194,37 @@ function UserDetailsModal({
         );
 
         setSuccess("User role updated successfully.");
-      } else {
+
+        await onUpdated();
+        onClose();
+
+      } else if (type === "status") {
         await api.patch(
           `/super-admin/users/${user.user_id}/status`,
           { status }
         );
 
         setSuccess("Account status updated successfully.");
+
+        await onUpdated();
+        onClose();
+
+      } else if (type === "delete") {
+        await api.delete(
+          `/super-admin/${user.user_id}`
+        );
+
+        await onDeleted();
       }
 
-      await onUpdated();
-
-      // Close after success so the next opening
-      // receives the latest user record.
-      onClose();
     } catch (err) {
-      console.error("Update user error:", err);
+      console.error("User management action error:", err);
 
       setError(
         err.response?.data?.message ||
-        "Unable to update user. Please try again."
+        "Unable to complete the operation. Please try again."
       );
+
     } finally {
       setSaving(false);
     }
@@ -212,6 +257,8 @@ function UserDetailsModal({
         aria-labelledby="user-modal-title"
         className="bg-white w-full max-w-2xl rounded-none shadow-xl max-h-[94vh] overflow-y-auto"
       >
+        {/* HEADER */}
+
         <div className="sticky top-0 z-10 bg-white border-b px-5 py-4 flex justify-between items-center">
           <h2
             id="user-modal-title"
@@ -231,6 +278,9 @@ function UserDetailsModal({
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">
+
+          {/* USER INFORMATION */}
+
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-none bg-[#201E64]/10 flex items-center justify-center shrink-0">
               <UserRound size={27} color={NAVY} />
@@ -251,12 +301,15 @@ function UserDetailsModal({
             </div>
           </div>
 
+          {/* USER DETAILS */}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t pt-5">
             {details.map(([label, value]) => (
               <div key={label}>
                 <p className="text-xs text-gray-500 mb-1">
                   {label}
                 </p>
+
                 <p className="text-sm font-semibold text-gray-800 break-words">
                   {value ?? "Not provided"}
                 </p>
@@ -266,10 +319,12 @@ function UserDetailsModal({
 
           {isSelf && (
             <div className="bg-amber-50 border border-amber-200 rounded-none p-3 text-sm text-amber-800">
-              You are viewing your own account. Role and
-              status changes are disabled.
+              You are viewing your own account. Role,
+              status and deletion actions are disabled.
             </div>
           )}
+
+          {/* ERROR */}
 
           {error && (
             <div
@@ -280,6 +335,8 @@ function UserDetailsModal({
             </div>
           )}
 
+          {/* SUCCESS */}
+
           {success && (
             <div className="bg-green-50 text-green-700 rounded-none p-3 text-sm">
               {success}
@@ -287,9 +344,11 @@ function UserDetailsModal({
           )}
 
           {/* ROLE MANAGEMENT */}
+
           <div className="border rounded-none p-4 sm:p-5 space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck size={20} color={NAVY} />
+
               <h3 className="font-bold text-[#201E64]">
                 Role Management
               </h3>
@@ -326,9 +385,11 @@ function UserDetailsModal({
           </div>
 
           {/* STATUS MANAGEMENT */}
+
           <div className="border rounded-none p-4 sm:p-5 space-y-4">
             <div className="flex items-center gap-2">
               <CheckCircle2 size={20} color={NAVY} />
+
               <h3 className="font-bold text-[#201E64]">
                 Account Status
               </h3>
@@ -379,7 +440,36 @@ function UserDetailsModal({
               Save Status
             </button>
           </div>
+
+          {/* DELETE USER SECTION */}
+
+          <div className="border border-red-200 rounded-none p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2 text-red-600">
+              <Trash2 size={20} />
+
+              <h3 className="font-bold">
+                Delete User
+              </h3>
+            </div>
+
+            <p className="text-xs text-gray-500">
+              Permanently remove this user account from
+              the platform. This action cannot be undone.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={saving || isSelf}
+              className="inline-flex items-center justify-center gap-2 bg-red-600 text-white px-5 py-2.5 rounded-none text-sm font-semibold hover:bg-red-700 disabled:opacity-40"
+            >
+              <Trash2 size={17} />
+              Delete User
+            </button>
+          </div>
         </div>
+
+        {/* FOOTER */}
 
         <div className="border-t px-5 py-4 flex justify-end">
           <button
@@ -392,16 +482,30 @@ function UserDetailsModal({
         </div>
 
         {/* CONFIRMATION DIALOG */}
+
         {confirmation && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4">
             <div
               role="alertdialog"
               aria-modal="true"
-              aria-label="Confirm account change"
+              aria-label="Confirm account action"
               className="bg-white w-full max-w-sm rounded-none p-6 shadow-xl"
             >
+              <div className={`w-12 h-12 flex items-center justify-center mb-4 ${
+                confirmation.type === "delete"
+                  ? "bg-red-100 text-red-600"
+                  : "bg-[#201E64]/10 text-[#201E64]"
+              }`}>
+                {confirmation.type === "delete"
+                  ? <Trash2 size={24} />
+                  : <ShieldCheck size={24} />
+                }
+              </div>
+
               <h3 className="text-lg font-bold text-[#201E64]">
-                Confirm Change
+                {confirmation.type === "delete"
+                  ? "Delete User"
+                  : "Confirm Change"}
               </h3>
 
               <p className="text-sm text-gray-600 mt-3">
@@ -411,6 +515,7 @@ function UserDetailsModal({
               <div className="flex justify-end gap-3 mt-6">
                 <button
                   onClick={() => setConfirmation(null)}
+                  disabled={saving}
                   className="px-4 py-2 border rounded-none text-sm"
                 >
                   Cancel
@@ -418,9 +523,18 @@ function UserDetailsModal({
 
                 <button
                   onClick={confirmSave}
-                  className="px-4 py-2 bg-[#201E64] text-white rounded-none text-sm font-semibold"
+                  disabled={saving}
+                  className={`px-4 py-2 text-white rounded-none text-sm font-semibold disabled:opacity-50 ${
+                    confirmation.type === "delete"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-[#201E64]"
+                  }`}
                 >
-                  Confirm
+                  {saving
+                    ? "Processing..."
+                    : confirmation.type === "delete"
+                      ? "Yes, Delete"
+                      : "Confirm"}
                 </button>
               </div>
             </div>
@@ -456,6 +570,8 @@ export default function UserManagement() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
+  // SEARCH DEBOUNCE
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearch(searchInput.trim());
@@ -464,6 +580,8 @@ export default function UserManagement() {
 
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  // FETCH USERS
 
   const fetchUsers = useCallback(async (signal) => {
     setLoading(true);
@@ -503,6 +621,7 @@ export default function UserManagement() {
           total_pages: 0,
         }
       );
+
     } catch (err) {
       if (
         signal?.aborted ||
@@ -518,8 +637,11 @@ export default function UserManagement() {
         err.message ||
         "Failed to load users"
       );
+
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [page, search, role, status]);
 
@@ -531,9 +653,13 @@ export default function UserManagement() {
     return () => controller.abort();
   }, [fetchUsers, reloadKey]);
 
+  // REFRESH USERS
+
   const refresh = () => {
     setReloadKey((key) => key + 1);
   };
+
+  // RESET FILTERS
 
   const resetFilters = () => {
     setSearchInput("");
@@ -560,14 +686,21 @@ export default function UserManagement() {
     Number(pagination.total) || 0
   );
 
+  // ====================================================
+  // RENDER
+  // ====================================================
+
   return (
     <div className="w-full min-w-0 space-y-6">
+
       {/* HEADER */}
+
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#201E64]">
             User Management
           </h1>
+
           <p className="text-sm text-gray-500 mt-1">
             Manage users, roles and account access.
           </p>
@@ -587,6 +720,7 @@ export default function UserManagement() {
       </div>
 
       {/* TOTAL USERS */}
+
       <div className="bg-white border rounded-none p-5 flex items-center gap-4">
         <div className="p-3 bg-[#201E64]/10 rounded-none">
           <Users size={25} color={NAVY} />
@@ -596,6 +730,7 @@ export default function UserManagement() {
           <p className="text-sm text-gray-500">
             Matching Users
           </p>
+
           <p className="text-2xl font-bold text-[#201E64]">
             {Number(pagination.total).toLocaleString()}
           </p>
@@ -603,13 +738,16 @@ export default function UserManagement() {
       </div>
 
       {/* FILTERS */}
+
       <div className="bg-white border rounded-none p-4 sm:p-5">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_180px_180px_auto] gap-3">
+
           <div className="relative">
             <Search
               size={18}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
             />
+
             <input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -661,8 +799,10 @@ export default function UserManagement() {
         </div>
       </div>
 
-      {/* USERS */}
+      {/* USERS TABLE */}
+
       <div className="bg-white border rounded-none overflow-hidden">
+
         <div className="px-5 py-4 border-b">
           <h2 className="font-bold text-[#201E64]">
             Registered Users
@@ -675,19 +815,23 @@ export default function UserManagement() {
               size={30}
               className="animate-spin mx-auto text-[#201E64]"
             />
+
             <p className="text-sm text-gray-500 mt-3">
               Loading users...
             </p>
           </div>
+
         ) : error ? (
           <div className="py-14 text-center px-5">
             <AlertCircle
               size={32}
               className="mx-auto text-red-500"
             />
+
             <p className="text-red-600 text-sm mt-3">
               {error}
             </p>
+
             <button
               onClick={refresh}
               className="mt-4 bg-[#201E64] text-white px-5 py-2 rounded-none"
@@ -695,13 +839,16 @@ export default function UserManagement() {
               Retry
             </button>
           </div>
+
         ) : users.length === 0 ? (
           <div className="py-16 text-center text-gray-500">
             No users found.
           </div>
+
         ) : (
           <>
             {/* DESKTOP */}
+
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-gray-50">
@@ -709,15 +856,19 @@ export default function UserManagement() {
                     <th className="text-left px-5 py-4">
                       User
                     </th>
+
                     <th className="text-left px-5 py-4">
                       Role
                     </th>
+
                     <th className="text-left px-5 py-4">
                       Status
                     </th>
+
                     <th className="text-left px-5 py-4">
                       Registered
                     </th>
+
                     <th className="text-right px-5 py-4">
                       Actions
                     </th>
@@ -734,6 +885,7 @@ export default function UserManagement() {
                         <p className="font-semibold text-gray-800">
                           {fullName(user)}
                         </p>
+
                         <p className="text-xs text-gray-500 break-all">
                           {user.email}
                         </p>
@@ -769,6 +921,7 @@ export default function UserManagement() {
             </div>
 
             {/* MOBILE */}
+
             <div className="md:hidden divide-y">
               {users.map((user) => (
                 <div
@@ -784,6 +937,7 @@ export default function UserManagement() {
                       <p className="font-semibold text-gray-800">
                         {fullName(user)}
                       </p>
+
                       <p className="text-xs text-gray-500 break-all">
                         {user.email}
                       </p>
@@ -794,6 +948,7 @@ export default function UserManagement() {
                     <span className="bg-[#201E64]/10 text-[#201E64] rounded-none px-3 py-1 text-xs font-semibold">
                       {roleLabel(user.role_id)}
                     </span>
+
                     <StatusBadge status={user.status} />
                   </div>
 
@@ -817,8 +972,10 @@ export default function UserManagement() {
         )}
 
         {/* PAGINATION */}
+
         {!loading && !error && pagination.total > 0 && (
           <div className="border-t px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+
             <p className="text-sm text-gray-500">
               Showing {start}–{end} of {pagination.total}
             </p>
@@ -856,6 +1013,8 @@ export default function UserManagement() {
         )}
       </div>
 
+      {/* USER DETAILS MODAL */}
+
       {selectedUser && (
         <UserDetailsModal
           key={selectedUser.user_id}
@@ -863,6 +1022,10 @@ export default function UserManagement() {
           currentUserId={currentUser?.user_id}
           onClose={() => setSelectedUser(null)}
           onUpdated={async () => {
+            refresh();
+          }}
+          onDeleted={async () => {
+            setSelectedUser(null);
             refresh();
           }}
         />
