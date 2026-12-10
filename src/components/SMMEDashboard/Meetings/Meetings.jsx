@@ -11,21 +11,30 @@ import {
   Search,
   RefreshCw,
   AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext";
-import { getEvents } from "./eventsService";
+import { getEvents, respondToEvent } from "./eventsService";
 import EventCard from "./EventCard";
 
 const NAVY = "#201E64";
 
 export default function MeetingsScreen() {
-  const { token, isAuthenticated } = useAuth();
+  const { user, token, isAuthenticated } = useAuth();
 
   const [events, setEvents] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [respondingId, setRespondingId] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+
+  const canRespond =
+    isAuthenticated &&
+    Boolean(token) &&
+    (!user?.role_id || Number(user.role_id) === 1);
 
   // FETCH EVENTS
   const fetchEvents = useCallback(async (signal) => {
@@ -38,6 +47,7 @@ export default function MeetingsScreen() {
 
     setLoading(true);
     setError("");
+    setActionError("");
 
     try {
       const activities = await getEvents(token, signal);
@@ -68,6 +78,70 @@ export default function MeetingsScreen() {
       }
     }
   }, [token, isAuthenticated]);
+
+  // RESPOND TO EVENT
+  const handleRespond = useCallback(
+    async (activityId, responseStatus) => {
+      if (!isAuthenticated || !token || respondingId !== null) {
+        return;
+      }
+
+      setRespondingId(activityId);
+      setActionError("");
+      setActionSuccess("");
+
+      try {
+        const updated = await respondToEvent(
+          activityId,
+          responseStatus,
+          token
+        );
+
+        setEvents((prev) =>
+          prev.map((event) => {
+            if (event.activity_id !== activityId) {
+              return event;
+            }
+
+            if (
+              updated &&
+              typeof updated === "object" &&
+              updated.activity_id
+            ) {
+              return { ...event, ...updated };
+            }
+
+            return {
+              ...event,
+              my_response_status: responseStatus,
+            };
+          })
+        );
+
+        setActionSuccess(
+          responseStatus === "ACCEPTED"
+            ? "Event accepted successfully."
+            : "Event declined successfully."
+        );
+      } catch (err) {
+        console.error("Respond to event error:", err);
+
+        const message =
+          err.response?.status === 401
+            ? "Your session has expired. Please log in again."
+            : err.response?.status === 403
+              ? "You do not have permission to respond to events."
+              : err.response?.data?.message ||
+                err.message ||
+                "Unable to save your response.";
+
+        setActionError(message);
+      } finally {
+        setRespondingId(null);
+      }
+    },
+    [isAuthenticated, token, respondingId]
+  );
 
   // LOAD EVENTS ON MOUNT
   useEffect(() => {
@@ -154,6 +228,27 @@ export default function MeetingsScreen() {
         </div>
       )}
 
+      {/* ACTION FEEDBACK */}
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div
+          role="status"
+          className="mb-5 flex items-center gap-2 border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+        >
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{actionSuccess}</span>
+        </div>
+      )}
+
       {/* CONTENT */}
       {loading ? (
         <div className="border border-neutral-200 bg-white p-10 text-center">
@@ -197,6 +292,8 @@ export default function MeetingsScreen() {
               <EventCard
                 key={event.activity_id}
                 event={event}
+                onRespond={canRespond ? handleRespond : undefined}
+                responding={respondingId === event.activity_id}
               />
             ))}
           </div>

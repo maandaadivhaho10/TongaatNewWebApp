@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import EventCard from "../EventCard";
 
@@ -351,6 +351,114 @@ describe("EventCard Component", () => {
         expect(
             screen.getAllByRole("button", { name: "See less" })
         ).toHaveLength(1);
+    });
+
+    // =====================================================
+    // 5. ACCEPT / DECLINE RESPONSE TESTS
+    // =====================================================
+
+    it("should render Accept and Decline buttons when onRespond is provided", () => {
+        render(
+            <EventCard
+                event={buildEvent()}
+                onRespond={vi.fn()}
+            />
+        );
+
+        expect(
+            screen.getByRole("button", { name: "Accept" })
+        ).toBeEnabled();
+        expect(
+            screen.getByRole("button", { name: "Decline" })
+        ).toBeEnabled();
+    });
+
+    it("should call onRespond with ACCEPTED or DECLINED when clicked", async () => {
+        const user = userEvent.setup();
+        const onRespond = vi.fn();
+
+        render(
+            <EventCard
+                event={buildEvent({ activity_id: 42 })}
+                onRespond={onRespond}
+            />
+        );
+
+        await user.click(screen.getByRole("button", { name: "Accept" }));
+        expect(onRespond).toHaveBeenCalledWith(42, "ACCEPTED");
+
+        await user.click(screen.getByRole("button", { name: "Decline" }));
+        expect(onRespond).toHaveBeenCalledWith(42, "DECLINED");
+    });
+
+    it("should reflect ACCEPTED state and keep Decline enabled so user can change response", () => {
+        render(
+            <EventCard
+                event={buildEvent({ my_response_status: "ACCEPTED" })}
+                onRespond={vi.fn()}
+            />
+        );
+
+        expect(screen.getByText("ACCEPTED")).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", { name: "Accepted" })
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: "Decline" })
+        ).toBeEnabled();
+    });
+
+    it("should reflect DECLINED state and keep Accept enabled so user can change response", () => {
+        render(
+            <EventCard
+                event={buildEvent({ my_response_status: "DECLINED" })}
+                onRespond={vi.fn()}
+            />
+        );
+
+        expect(screen.getByText("DECLINED")).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", { name: "Declined" })
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: "Accept" })
+        ).toBeEnabled();
+    });
+
+    it("should disable Accept and Decline buttons when event is not SCHEDULED", () => {
+        render(
+            <EventCard
+                event={buildEvent({ status: "CANCELLED" })}
+                onRespond={vi.fn()}
+            />
+        );
+
+        expect(
+            screen.getByRole("button", { name: "Accept" })
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: "Decline" })
+        ).toBeDisabled();
+        expect(
+            screen.getByText("Responses are only open for scheduled events.")
+        ).toBeInTheDocument();
+    });
+
+    it("should disable response buttons while responding is true", () => {
+        render(
+            <EventCard
+                event={buildEvent()}
+                onRespond={vi.fn()}
+                responding={true}
+            />
+        );
+
+        expect(
+            screen.getByRole("button", { name: "Accept" })
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: "Decline" })
+        ).toBeDisabled();
     });
 
 });

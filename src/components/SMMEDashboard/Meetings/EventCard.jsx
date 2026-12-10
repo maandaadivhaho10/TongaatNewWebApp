@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { CalendarDays, FileText } from "lucide-react";
+import { CalendarDays, Check, FileText, X } from "lucide-react";
 
 const NAVY = "#201E64";
 
@@ -8,6 +8,11 @@ const STATUS_STYLES = {
   SCHEDULED: "border-blue-200 bg-blue-50 text-blue-700",
   COMPLETED: "border-green-200 bg-green-50 text-green-700",
   CANCELLED: "border-red-200 bg-red-50 text-red-700",
+};
+
+const RESPONSE_BADGE_STYLES = {
+  ACCEPTED: "border-green-200 bg-green-50 text-green-700",
+  DECLINED: "border-red-200 bg-red-50 text-red-700",
 };
 
 const formatDate = (value) => {
@@ -28,12 +33,24 @@ const formatDate = (value) => {
   });
 };
 
-export default function EventCard({ event }) {
+export default function EventCard({
+  event,
+  onRespond,
+  responding = false,
+}) {
   const [expanded, setExpanded] = useState(false);
 
   const status = String(
     event.status || "SCHEDULED"
   ).toUpperCase();
+
+  const myResponse = String(
+    event.my_response_status || "PENDING"
+  ).toUpperCase();
+
+  const isScheduled = status === "SCHEDULED";
+  const isAccepted = myResponse === "ACCEPTED";
+  const isDeclined = myResponse === "DECLINED";
 
   const description = event.description || "";
 
@@ -45,14 +62,26 @@ export default function EventCard({ event }) {
           <FileText className="h-5 w-5" style={{ color: NAVY }} />
         </div>
 
-        <span
-          className={`inline-flex items-center border px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
-            STATUS_STYLES[status] ||
-            "border-neutral-200 bg-neutral-50 text-neutral-600"
-          }`}
-        >
-          {status}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {(isAccepted || isDeclined) && (
+            <span
+              className={`inline-flex items-center border px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                RESPONSE_BADGE_STYLES[myResponse]
+              }`}
+            >
+              {myResponse}
+            </span>
+          )}
+
+          <span
+            className={`inline-flex items-center border px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
+              STATUS_STYLES[status] ||
+              "border-neutral-200 bg-neutral-50 text-neutral-600"
+            }`}
+          >
+            {status}
+          </span>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -76,7 +105,7 @@ export default function EventCard({ event }) {
         </span>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 mb-4">
         <p
           className={`whitespace-pre-wrap break-words text-xs leading-5 text-neutral-500 ${
             expanded ? "" : "line-clamp-3"
@@ -95,6 +124,52 @@ export default function EventCard({ event }) {
           </button>
         )}
       </div>
+
+      {typeof onRespond === "function" && (
+        <div className="mt-auto border-t border-neutral-100 pt-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onRespond(event.activity_id, "ACCEPTED")
+              }
+              disabled={responding || !isScheduled || isAccepted}
+              aria-pressed={isAccepted}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 border px-3 text-xs font-bold transition disabled:cursor-not-allowed ${
+                isAccepted
+                  ? "border-green-600 bg-green-600 text-white"
+                  : "border-green-200 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50"
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              {isAccepted ? "Accepted" : "Accept"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onRespond(event.activity_id, "DECLINED")
+              }
+              disabled={responding || !isScheduled || isDeclined}
+              aria-pressed={isDeclined}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 border px-3 text-xs font-bold transition disabled:cursor-not-allowed ${
+                isDeclined
+                  ? "border-red-600 bg-red-600 text-white"
+                  : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+              }`}
+            >
+              <X className="h-3.5 w-3.5" />
+              {isDeclined ? "Declined" : "Decline"}
+            </button>
+          </div>
+
+          {!isScheduled && (
+            <p className="mt-2 text-[11px] text-neutral-400">
+              Responses are only open for scheduled events.
+            </p>
+          )}
+        </div>
+      )}
 
     </article>
   );

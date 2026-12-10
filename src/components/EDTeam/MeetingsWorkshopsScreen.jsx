@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -18,9 +19,11 @@ import {
   AlertCircle,
   RefreshCw,
   Loader2,
+  MoreVertical,
   Pencil,
   Trash2,
   Save,
+  XCircle,
 } from "lucide-react";
 
 const NAVY = "#201E64";
@@ -31,12 +34,6 @@ const STATUS_OPTIONS = [
   { value: "COMPLETED", label: "Completed" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
-
-const STATUS_STYLES = {
-  SCHEDULED: "bg-[#201E64]/10 text-[#201E64]",
-  COMPLETED: "bg-green-50 text-green-700",
-  CANCELLED: "bg-red-50 text-red-700",
-};
 
 const EMPTY_FORM = {
   name: "",
@@ -112,6 +109,8 @@ function normalizeActivity(activity) {
           : "",
     description: activity.description || "",
     status: activity.status || "SCHEDULED",
+    accepted_count: Number(activity.accepted_count ?? 0),
+    declined_count: Number(activity.declined_count ?? 0),
   };
 }
 
@@ -137,6 +136,93 @@ function statusLabel(status) {
   return (
     STATUS_OPTIONS.find((s) => s.value === status)
       ?.label || status
+  );
+}
+
+// ======================================================
+// EVENT ACTIONS MENU
+// ======================================================
+
+function EventActionsMenu({ item, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleClickOutside
+      );
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-label={`Actions for ${item.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-8 w-8 items-center justify-center text-neutral-500 transition hover:bg-neutral-100 hover:text-[#201E64] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#201E64]"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-20 mt-1 w-36 border border-neutral-200 bg-white py-1 shadow-lg"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onEdit(item);
+            }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#201E64] hover:bg-neutral-50"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onDelete(item);
+            }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-700 hover:bg-red-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -589,14 +675,11 @@ export default function MeetingsWorkshopsScreen() {
                       />
                     </div>
 
-                    <span
-                      className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
-                        STATUS_STYLES[item.status] ||
-                        "bg-neutral-100 text-neutral-600"
-                      }`}
-                    >
-                      {statusLabel(item.status)}
-                    </span>
+                    <EventActionsMenu
+                      item={item}
+                      onEdit={openEdit}
+                      onDelete={setDeleteTarget}
+                    />
                   </div>
 
                   <p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
@@ -648,25 +731,37 @@ export default function MeetingsWorkshopsScreen() {
                     </button>
                   )}
 
-                  {/* CARD ACTIONS */}
-                  <div className="mt-auto flex gap-2 border-t border-neutral-100 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(item)}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-neutral-300 px-3 text-xs font-semibold text-[#201E64] hover:bg-neutral-50"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
+                  {/* PARTICIPANT RESPONSE COUNTS */}
+                  <div className="mt-auto pt-4">
+                    <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
+                      <div className="flex items-center justify-between border border-green-200 bg-green-50 px-2.5 py-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-green-700">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          Accepted
+                        </span>
 
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(item)}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-2 border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
+                        <span
+                          className="text-xs font-extrabold text-green-800"
+                          aria-label={`Accepted count for ${item.name}`}
+                        >
+                          {item.accepted_count}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between border border-red-200 bg-red-50 px-2.5 py-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700">
+                          <XCircle className="h-3.5 w-3.5 shrink-0" />
+                          Declined
+                        </span>
+
+                        <span
+                          className="text-xs font-extrabold text-red-800"
+                          aria-label={`Declined count for ${item.name}`}
+                        >
+                          {item.declined_count}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </article>
               ))}

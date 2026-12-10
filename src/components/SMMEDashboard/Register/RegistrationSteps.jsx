@@ -519,13 +519,13 @@ export default function RegistrationSteps({ step, f, errors, set, setVal, setFil
               hint="Enter the value, in rands, of the largest contract you have completed."
             />
             <FileField
-              className="mt-4"
-              label="Contract document (optional)"
-              file={f.contractDocument}
-              onChange={setFile("contractDocument")}
-              error={errors.contractDocument}
-              hint={`Upload a copy of your largest contract. PDF only, up to ${MATURITY_FILE_MB} MB.`}
-            />
+  className="mt-4"
+  label="Contract document (optional)"
+  file={f.contractDocument}
+  onChange={setFile("contractDocument")}
+  error={errors.contractDocument}
+  hint={`Uploading your largest completed contract provides evidence of your business experience and ability to deliver. It may strengthen your business credibility and contribute positively to your credibility score. PDF only, up to ${MATURITY_FILE_MB} MB.`}
+/>
           </div>
         </div>
       )}

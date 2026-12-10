@@ -242,7 +242,7 @@ export default function ChatScreen({ initialConversationId = null }) {
   const supplierLabel = selectedConversation
     ? [selectedConversation.first_name, selectedConversation.last_name].filter(Boolean).join(" ") || `Supplier #${selectedConversation.smme_user_id}`
     : "Supplier";
-  const headerName = isSupplier ? "ED Team Support" : supplierLabel;
+  const headerName = isSupplier ? "ESD Team Support" : supplierLabel;
 
   if (!isSupplier && !isED) {
     return <div className="rounded-2xl bg-white p-8 text-center text-gray-500">You do not have permission to access chat.</div>;
@@ -330,7 +330,7 @@ export default function ChatScreen({ initialConversationId = null }) {
                   ) : messages.length === 0 ? (
                     <div className="mx-auto mt-10 max-w-sm rounded-2xl border border-slate-100 bg-white/90 px-6 py-8 text-center shadow-sm">
                       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50 text-[#201E64]"><MessageCircle size={26} /></div>
-                      <p className="text-sm font-bold text-slate-800">{isSupplier ? "Welcome to ED Team Support" : "No messages yet"}</p>
+                      <p className="text-sm font-bold text-slate-800">{isSupplier ? "Welcome to ESD Team Support" : "No messages yet"}</p>
                       <p className="mt-2 text-xs leading-5 text-slate-500">{isSupplier ? "Have a question? Send your first message below and our team can respond here." : "Messages for this supplier will appear here."}</p>
                     </div>
                   ) : messages.map((message, index) => {

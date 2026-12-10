@@ -8,19 +8,21 @@ import {
 
 // Create a mock API function.
 // This prevents tests from sending real requests to the backend.
-const { mockGet } = vi.hoisted(() => ({
-    mockGet: vi.fn()
+const { mockGet, mockPost } = vi.hoisted(() => ({
+    mockGet: vi.fn(),
+    mockPost: vi.fn()
 }));
 
 // NOTE: adjust this path if your folder structure is different.
 // (The service itself imports "../../../API/axiosInstance".)
 vi.mock("../../../../API/axiosInstance", () => ({
     default: {
-        get: mockGet
+        get: mockGet,
+        post: mockPost
     }
 }));
 
-import { getEvents } from "../eventsService";
+import { getEvents, respondToEvent } from "../eventsService";
 
 const EVENTS = [
     {
@@ -37,6 +39,7 @@ const EVENTS = [
 beforeEach(() => {
     // Reset API mock history and previous mock behaviour.
     mockGet.mockReset();
+    mockPost.mockReset();
 });
 
 describe("eventsService - getEvents", () => {
@@ -184,6 +187,49 @@ describe("eventsService - getEvents", () => {
         mockGet.mockRejectedValue(error);
 
         await expect(getEvents("token-123")).rejects.toBe(error);
+    });
+
+});
+
+describe("eventsService - respondToEvent", () => {
+
+    it("should post the response_status to the activity respond endpoint", async () => {
+        const updatedEvent = {
+            activity_id: 5,
+            my_response_status: "ACCEPTED",
+            accepted_count: 1,
+            declined_count: 0
+        };
+
+        mockPost.mockResolvedValue({
+            data: {
+                success: true,
+                data: updatedEvent
+            }
+        });
+
+        const result = await respondToEvent(5, "ACCEPTED", "token-123");
+
+        expect(mockPost).toHaveBeenCalledTimes(1);
+        expect(mockPost).toHaveBeenCalledWith(
+            "/esd-activities/5/respond",
+            { response_status: "ACCEPTED" },
+            {
+                headers: {
+                    Authorization: "Bearer token-123"
+                }
+            }
+        );
+        expect(result).toEqual(updatedEvent);
+    });
+
+    it("should rethrow errors when responding fails", async () => {
+        const error = { response: { status: 403 } };
+        mockPost.mockRejectedValue(error);
+
+        await expect(
+            respondToEvent(5, "DECLINED", "token-123")
+        ).rejects.toBe(error);
     });
 
 });

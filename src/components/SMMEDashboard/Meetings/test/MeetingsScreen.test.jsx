@@ -11,8 +11,9 @@ import {
 
 // Create mock functions.
 // This prevents tests from sending real requests or using the real AuthContext.
-const { mockGetEvents, mockUseAuth } = vi.hoisted(() => ({
+const { mockGetEvents, mockRespondToEvent, mockUseAuth } = vi.hoisted(() => ({
     mockGetEvents: vi.fn(),
+    mockRespondToEvent: vi.fn(),
     mockUseAuth: vi.fn()
 }));
 
@@ -23,14 +24,38 @@ vi.mock("../../../../context/AuthContext", () => ({
 }));
 
 vi.mock("../eventsService", () => ({
-    getEvents: mockGetEvents
+    getEvents: mockGetEvents,
+    respondToEvent: mockRespondToEvent
 }));
 
 // EventCard has its own tests, so it is replaced with a simple stub here.
 vi.mock("../EventCard", () => ({
-    default: ({ event }) => (
+    default: ({ event, onRespond, responding }) => (
         <div data-testid="event-card">
-            {event.name}
+            <span>{event.name}</span>
+            {event.my_response_status && (
+                <span data-testid={`response-status-${event.activity_id}`}>
+                    {event.my_response_status}
+                </span>
+            )}
+            {onRespond && (
+                <>
+                    <button
+                        type="button"
+                        disabled={responding}
+                        onClick={() => onRespond(event.activity_id, "ACCEPTED")}
+                    >
+                        Accept {event.activity_id}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={responding}
+                        onClick={() => onRespond(event.activity_id, "DECLINED")}
+                    >
+                        Decline {event.activity_id}
+                    </button>
+                </>
+            )}
         </div>
     )
 }));
@@ -95,6 +120,7 @@ let consoleErrorSpy;
 beforeEach(() => {
     // Reset mock history and previous mock behaviour.
     mockGetEvents.mockReset();
+    mockRespondToEvent.mockReset();
     mockUseAuth.mockReset();
 
     // Default: a logged-in user and a successful request.
@@ -922,6 +948,110 @@ describe("MeetingsScreen Component", () => {
         );
 
         expect(firstSignal.aborted).toBe(true);
+    });
+
+
+    // =====================================================
+    // 10. ACCEPT / DECLINE RESPONSE TESTS
+    // =====================================================
+
+    it("should submit an accept response and update the event state", async () => {
+        const user = userEvent.setup();
+
+        mockRespondToEvent.mockResolvedValue({
+            ...EVENTS[0],
+            my_response_status: "ACCEPTED",
+            accepted_count: 1,
+            declined_count: 0
+        });
+
+        renderMeetingsScreen();
+
+        await screen.findAllByTestId("event-card");
+
+        await user.click(
+            screen.getByRole("button", { name: "Accept 1" })
+        );
+
+        await waitFor(() => {
+            expect(mockRespondToEvent).toHaveBeenCalledWith(
+                1,
+                "ACCEPTED",
+                "token-123"
+            );
+        });
+
+        expect(
+            screen.getByTestId("response-status-1")
+        ).toHaveTextContent("ACCEPTED");
+
+        expect(
+            screen.getByRole("status")
+        ).toHaveTextContent("Event accepted successfully.");
+    });
+
+    it("should submit a decline response and update the event state", async () => {
+        const user = userEvent.setup();
+
+        mockRespondToEvent.mockResolvedValue({
+            ...EVENTS[0],
+            my_response_status: "DECLINED",
+            accepted_count: 0,
+            declined_count: 1
+        });
+
+        renderMeetingsScreen();
+
+        await screen.findAllByTestId("event-card");
+
+        await user.click(
+            screen.getByRole("button", { name: "Decline 1" })
+        );
+
+        await waitFor(() => {
+            expect(mockRespondToEvent).toHaveBeenCalledWith(
+                1,
+                "DECLINED",
+                "token-123"
+            );
+        });
+
+        expect(
+            screen.getByTestId("response-status-1")
+        ).toHaveTextContent("DECLINED");
+
+        expect(
+            screen.getByRole("status")
+        ).toHaveTextContent("Event declined successfully.");
+    });
+
+    it("should keep events visible and show an alert when responding fails", async () => {
+        const user = userEvent.setup();
+
+        mockRespondToEvent.mockRejectedValue({
+            response: {
+                status: 400,
+                data: {
+                    message: "You can only respond to scheduled ESD activities."
+                }
+            }
+        });
+
+        renderMeetingsScreen();
+
+        await screen.findAllByTestId("event-card");
+
+        await user.click(
+            screen.getByRole("button", { name: "Accept 1" })
+        );
+
+        expect(
+            await screen.findByRole("alert")
+        ).toHaveTextContent("You can only respond to scheduled ESD activities.");
+
+        expect(
+            screen.getAllByTestId("event-card")
+        ).toHaveLength(3);
     });
 
 });

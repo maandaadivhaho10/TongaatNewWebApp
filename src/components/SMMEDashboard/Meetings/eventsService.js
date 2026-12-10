@@ -23,3 +23,21 @@ export const getEvents = async (token, signal) => {
 
   return Array.isArray(result) ? result : [];
 };
+
+export const respondToEvent = async (
+  activityId,
+  responseStatus,
+  token
+) => {
+  const response = await api.post(
+    `${EVENTS_ENDPOINT}/${activityId}/respond`,
+    { response_status: responseStatus },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  return response.data?.data ?? response.data;
+};
