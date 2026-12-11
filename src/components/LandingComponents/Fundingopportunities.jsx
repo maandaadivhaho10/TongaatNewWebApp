@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 
-const API_URL = "tongaatbackend-mybackend.up.railway.app/api/funding/latest";
+const API_URL = "https://tongaatbackend-mybackend.up.railway.app/api/funding/latest";
 
 function FundingCard({ item }) {
   return (
