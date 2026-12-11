@@ -5,12 +5,11 @@ import { io } from "socket.io-client";
 // SOCKET.IO CONFIGURATION
 // ======================================================
 
-const SOCKET_URL = "http://localhost:5000";
+const SOCKET_URL = "https://tongaatbackend-mybackend.up.railway.app";
 
 export const chatSocket = io(SOCKET_URL, {
   autoConnect: false,
   withCredentials: true,
-
   reconnection: true,
   reconnectionAttempts: Infinity,
   reconnectionDelay: 1000,
