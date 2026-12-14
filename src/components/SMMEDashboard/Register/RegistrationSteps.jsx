@@ -21,7 +21,7 @@ export default function RegistrationSteps({ step, f, errors, set, setVal, setFil
             onChange={set("title")}
             error={errors.title}
             options={TITLES}
-            placeholder="Select title (optional)"
+            placeholder="Select title"
             className="sm:col-span-2"
           />
           <TextInput

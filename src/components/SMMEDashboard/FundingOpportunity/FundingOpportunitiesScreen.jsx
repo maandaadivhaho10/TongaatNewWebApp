@@ -130,7 +130,7 @@ export default function FundingOpportunitiesScreen() {
         : tab === "available" ? filteredOpportunities.length === 0 ? <div className="px-5 py-14 text-center">
           <h3 className="font-bold">No funding opportunities found</h3><p className="mt-1 text-sm text-neutral-500">Try another search, or check again later.</p>
         </div> : <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-3 sm:p-5">
-          {filteredOpportunities.map(item => <FundingCard key={item.funding_id} item={item} applied={appliedIds.has(String(item.funding_id))} submitting={submittingId !== null} hasLoadError={Boolean(loadError)} onApply={openConfirm} />)}
+          {filteredOpportunities.map(item => <FundingCard key={item.funding_id} item={item} applied={appliedIds.has(String(item.funding_id))} submitting={submittingId === item.funding_id} busy={submittingId !== null} hasLoadError={Boolean(loadError)} onApply={openConfirm} />)}
         </div> : filteredApplications.length === 0 ? <div className="px-5 py-14 text-center">
           <h3 className="font-bold">No applications found</h3><p className="mt-1 text-sm text-neutral-500">Apply for a funding opportunity to see it here.</p>
           <button type="button" onClick={() => { setTab("available"); setSearch(""); }} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#201E64] hover:underline"><ArrowLeft size={16} /> Browse opportunities</button>

@@ -16,7 +16,7 @@ export function StatusBadge({ status }) {
   );
 }
 
-export default function FundingCard({ item, applied, submitting, hasLoadError, onApply }) {
+export default function FundingCard({ item, applied, submitting, busy, hasLoadError, onApply }) {
   const [showFullDescription, setShowFullDescription] = useState(false);
 
   const description = item.description || "No description provided.";
@@ -27,7 +27,8 @@ export default function FundingCard({ item, applied, submitting, hasLoadError, o
       : `${description.substring(0, DESCRIPTION_LIMIT).trim()}...`;
 
   const isOpen = item.status === "OPEN";
-  const disabled = applied || !isOpen || submitting || hasLoadError;
+  // busy: any application is being sent. submitting: this card's application is being sent.
+  const disabled = applied || !isOpen || busy || hasLoadError;
 
   return (
     <article className="flex h-full min-w-0 flex-col overflow-hidden border border-neutral-200 bg-white shadow-sm transition duration-200 hover:shadow-md">
